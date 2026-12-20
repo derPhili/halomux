@@ -141,6 +141,8 @@ I18n.Translations = {
     "{lamp}: the screen region this lamp follows, filled with its current color. Click it, or select the lamp in the list, to edit it":
       "{lamp}: der Bildschirmbereich, dem diese Lampe folgt, gefüllt mit ihrer aktuellen Farbe. Klicke darauf oder wähle die Lampe in der Liste, um ihn zu bearbeiten",
     "There are no lamps in this entertainment area. Add them in the Hue app." : "In diesem Entertainment-Bereich gibt es keine Lampen. Füge sie in der Hue-App hinzu.",
+    "The bridge has no entertainment area yet. Create one in the Hue app." : "Die Bridge hat noch keinen Entertainment-Bereich. Lege einen in der Hue-App an.",
+    "The bridge can't be reached. Halomux keeps looking for it; the logs tell why." : "Die Bridge ist nicht erreichbar. Halomux sucht weiter nach ihr; die Logs nennen den Grund.",
     "Drag a lamp from Available to Active, or use its arrow, to drive it." : "Ziehe eine Lampe von „Verfügbar“ nach „Aktiv“ oder nutze ihren Pfeil, um sie zu steuern.",
     "Click a region or select an active lamp to edit it" : "Klicke auf einen Bereich oder wähle eine aktive Lampe, um ihn zu bearbeiten",
 
@@ -205,6 +207,11 @@ I18n.Translations = {
     "Lamps of the entertainment area" : "Lampen des Entertainment-Bereichs",
     "Lamps" : "Lampen",
     "Drag between lists or use the arrows" : "Zwischen den Listen ziehen oder die Pfeile nutzen",
+    "Asks the bridge again for its entertainment areas and their lamps, such as lamps added in the Hue app" : "Fragt die Bridge erneut nach ihren Entertainment-Bereichen und deren Lampen, etwa nach in der Hue-App hinzugefügten Lampen",
+    "Search" : "Suchen",
+    "Searching…" : "Suche …",
+    "Lamps found: {count}" : "Lampen gefunden: {count}",
+    "Bridge not reachable" : "Bridge nicht erreichbar",
     "Lamps driven by this application. Click one to edit its screen region" : "Lampen, die diese Anwendung steuert. Klick bearbeitet ihren Bildschirmbereich",
     "Active" : "Aktiv",
     "Lamps of the area left alone. Drag one to Active, or use its arrow, to drive it" : "Lampen des Bereichs, die unberührt bleiben. Nach „Aktiv“ ziehen oder den Pfeil nutzen, um sie zu steuern",

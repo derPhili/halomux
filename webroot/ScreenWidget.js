@@ -166,6 +166,8 @@ class ScreenWidget
   static Legends = {
     none : "",
     noChannel : "There are no lamps in this entertainment area. Add them in the Hue app.",
+    noArea : "The bridge has no entertainment area yet. Create one in the Hue app.",
+    bridgeUnreachable : "The bridge can't be reached. Halomux keeps looking for it; the logs tell why.",
     pleaseDrag : "Drag a lamp from Available to Active, or use its arrow, to drive it.",
     pleaseSelect : "Click a region or select an active lamp to edit it"
   };
