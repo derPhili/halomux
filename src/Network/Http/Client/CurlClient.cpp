@@ -13,7 +13,10 @@
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 #include <openssl/sha.h>
+#include <openssl/ssl.h>
 #include <openssl/x509.h>
+#include <openssl/x509_vfy.h>
+#include <openssl/x509v3.h>
 
 #include <Halomux/Core/Logger.hpp>
 
@@ -120,6 +123,37 @@ namespace Halomux::Network::Http::Client
 
 
     /**
+     * @brief Has OpenSSL check the certificate's name along with its chain
+     *
+     * Bridge certificates carry their name only as the common name, without a subject alternative
+     * name. curl doesn't fall back to the common name since 8.24, and OpenSSL 4 only checks it
+     * when asked to. The CA signs bridge certificates only, so the common name is as good as an
+     * alternative name.
+     *
+     * @param sslContext The connection's SSL_CTX
+     * @param name Expected name (std::string)
+     * @return CURLcode CURLE_OK, or CURLE_SSL_CERTPROBLEM if the name can't be set
+     */
+    CURLcode checkNameWithOpenSsl(
+      CURL*,
+      void* sslContext,
+      void* name
+    )
+    {
+      X509_VERIFY_PARAM* param = SSL_CTX_get0_param(static_cast<SSL_CTX*>(sslContext));
+      const auto* expectedName = static_cast<const std::string*>(name);
+
+      // The common name counts too; the name must match exactly
+      X509_VERIFY_PARAM_set_hostflags(param, X509_CHECK_FLAG_ALWAYS_CHECK_SUBJECT | X509_CHECK_FLAG_NO_WILDCARDS);
+      if(X509_VERIFY_PARAM_set1_host(param, expectedName->data(), expectedName->size()) != 1){
+        return CURLE_SSL_CERTPROBLEM;
+      }
+
+      return CURLE_OK;
+    }
+
+
+    /**
      * @brief Splits an URL around its host
      *
      * @param url URL such as "https://192.168.0.42/api/0/config" or "https://[fe80::1]/api"
@@ -215,6 +249,13 @@ namespace Halomux::Network::Http::Client
           const std::string mapping = tls->expectedName + "::" + host + ":";
           connectTo.reset(curl_slist_append(nullptr, mapping.c_str()));
           curl_easy_setopt(handle.get(), CURLOPT_CONNECT_TO, connectTo.get());
+
+          // The name is checked by OpenSSL, not by curl (see checkNameWithOpenSsl()). A curl
+          // without the callback keeps checking the name itself.
+          if(curl_easy_setopt(handle.get(), CURLOPT_SSL_CTX_FUNCTION, checkNameWithOpenSsl) == CURLE_OK
+             && curl_easy_setopt(handle.get(), CURLOPT_SSL_CTX_DATA, &tls->expectedName) == CURLE_OK){
+            curl_easy_setopt(handle.get(), CURLOPT_SSL_VERIFYHOST, 0L);
+          }
         }
       }
 
