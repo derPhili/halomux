@@ -114,6 +114,24 @@ namespace Halomux::Core
 
 
     /**
+     * @brief Looks for the entertainment area and its lamps on the bridge now, instead of at the
+     *        next check (see AreaSession::search())
+     *
+     * @return true The bridge answered
+     * @return false It's unreachable
+     */
+    bool searchLamps();
+
+
+    /**
+     * @brief Tells whether the bridge answered the last time it was asked for its areas
+     *
+     * @return true It did
+     */
+    bool bridgeReachable() const;
+
+
+    /**
      * @brief Returns the ID of the current entertainment configuration
      * 
      * @return const std::string& Current entertainment configuration ID

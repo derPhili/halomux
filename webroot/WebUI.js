@@ -47,6 +47,15 @@ class WebUI
     this.monitorInfoNode = document.getElementById("monitorInfo");
     this.reselectMonitorsButton = document.getElementById("reselectMonitorsButton");
     this.reselectMonitorsButton.addEventListener("click", () => {this._reselectMonitors();});
+
+    // Lamps listed, as last shown, and what the bridge told: an empty list says why it's empty
+    this.channelsJson = null;
+    this.bridgeReachable = true;
+    this.entertainmentConfigurationCount = null;
+    this.lampsSearchInFlight = false;
+    this.lampsStatusNode = document.getElementById("lampsStatus");
+    this.searchLampsButton = document.getElementById("searchLampsButton");
+    this.searchLampsButton.addEventListener("click", () => {this._searchLamps(true);});
     this.monitorSelection = "idle";
 
     // Live color dot of each active lamp, and the last color shown, by channel ID
@@ -158,8 +167,16 @@ class WebUI
     // Refreshed periodically: the grabber falls back to the CPU at runtime if the GPU path fails,
     // and monitors start or stop being captured as lamps move
     this._refreshProcessingInfo();
-    // Also catches the lamps switched off or on, or the sync changed, from the tray
-    setInterval(() => {this._refreshProcessingInfo(); this._refreshMonitors(); this._refreshLightMode();}, 5000);
+    // Also catches the lamps switched off or on, or the sync changed, from the tray. Without
+    // lamps, such as while the bridge was unreachable, they're looked for until they show up.
+    setInterval(() => {
+      this._refreshProcessingInfo();
+      this._refreshMonitors();
+      this._refreshLightMode();
+      if(this.channelsJson == "[]"){
+        this._searchLamps(false);
+      }
+    }, 5000);
 
     this._refreshLampColors();
     this.staticScene.init();
@@ -413,9 +430,11 @@ class WebUI
     this.activeChannels = {};
     this._refreshActiveChannels(activeChannels);
     this._refreshInactiveChannels(inactiveChannels);
+    this.channelsJson = JSON.stringify(channels);
+    this._refreshLampsStatus();
 
     if(channels.length == 0){
-      this.screenWidget.setLegend(ScreenWidget.Legends.noChannel);
+      this.screenWidget.setLegend(this._noLampsLegend());
     }
     else if(Object.keys(this.activeChannels).length == 0){
       this.screenWidget.setLegend(ScreenWidget.Legends.pleaseDrag);
@@ -704,10 +723,85 @@ class WebUI
   }
 
 
+  // Why there are no lamps: an unreachable bridge, no area, or an area without lamps
+  _noLampsLegend()
+  {
+    if(!this.bridgeReachable){
+      return ScreenWidget.Legends.bridgeUnreachable;
+    }
+    if(this.entertainmentConfigurationCount === 0){
+      return ScreenWidget.Legends.noArea;
+    }
+    return ScreenWidget.Legends.noChannel;
+  }
+
+
+  _refreshLampsStatus()
+  {
+    const empty = this.channelsJson == "[]";
+    this.lampsStatusNode.style.display = empty ? "block" : "none";
+    this.lampsStatusNode.textContent = empty ? t(this._noLampsLegend()) : "";
+    if(empty){
+      this.screenWidget.setLegend(this._noLampsLegend());
+    }
+  }
+
+
+  // Asks the bridge now for its areas and lamps. byUser: from the button, which tells the result
+  _searchLamps(byUser)
+  {
+    if(this.lampsSearchInFlight){
+      return;
+    }
+    this.lampsSearchInFlight = true;
+
+    if(byUser){
+      clearTimeout(this.searchLampsButtonTimeout);
+      this.searchLampsButton.disabled = true;
+      this.searchLampsButton.textContent = t("Searching…");
+    }
+
+    RequestUtils.post("/api/searchLamps", JSON.stringify(null))
+    .then((data) => {
+      this._entertainmentConfigurationsCallback(data);
+      // Listed anew only if they changed: that ends the editing of a region
+      if(JSON.stringify(data.channels) != this.channelsJson){
+        this._refreshChannelsLists(data.channels);
+      }
+      else{
+        this._refreshLampsStatus();
+      }
+
+      if(byUser){
+        this.searchLampsButton.textContent = data.bridgeReachable ? t("Lamps found: {count}", {count : data.channels.length}) : t("Bridge not reachable");
+      }
+    })
+    .catch((error) => {
+      log(error);
+      if(byUser){
+        this.searchLampsButton.textContent = t("Bridge not reachable");
+      }
+    })
+    .finally(() => {
+      this.lampsSearchInFlight = false;
+      if(byUser){
+        this.searchLampsButton.disabled = false;
+        this.searchLampsButtonTimeout = setTimeout(() => {this.searchLampsButton.textContent = t("Search");}, 3000);
+      }
+    });
+  }
+
+
   _entertainmentConfigurationsCallback(entertainmentConfigurationsData)
   {
     let entertainmentConfigurations = entertainmentConfigurationsData.entertainmentConfigurations;
     let currentEntertainmentConfigurationId = entertainmentConfigurationsData.currentEntertainmentConfigurationId;
+
+    if("bridgeReachable" in entertainmentConfigurationsData){
+      this.bridgeReachable = entertainmentConfigurationsData.bridgeReachable;
+    }
+    this.entertainmentConfigurationCount = entertainmentConfigurations.length;
+    this._refreshLampsStatus();
 
     // Shown once there's a choice; also called again after a refused switch, so built anew
     this.entertainmentConfigurationsNode.style.display = entertainmentConfigurations.length > 1 ? "block" : "none";

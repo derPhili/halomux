@@ -165,12 +165,36 @@ a
 }
 
 
-.headerMonitors button
+.headerMonitors button, #searchLampsButton
 {
   padding: 4px 12px;
   min-height: 28px;
   font-size: 13px;
   white-space: nowrap;
+}
+
+
+/* The search button next to the title, the hint below them */
+#lampsHeader
+{
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 4px;
+}
+
+
+#lampsHeader .hint
+{
+  order: 1;
+  flex-basis: 100%;
+}
+
+
+.lampsStatus
+{
+  margin: 0 0 14px;
+  color: var(--warning);
+  font-size: 13px;
 }
 
 

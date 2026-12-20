@@ -336,6 +336,76 @@ int main()
     expect("Unreachable bridge keeps the area", h.session->currentAreaId() == "garage");
   }
 
+  // Whether the bridge answered, for the light manager to tell an unreachable bridge from an area
+  // without lamps
+  {
+    Harness h;
+    h.bridge->reachable = false;
+    h.session->start("pc");
+    expect("Unreachable bridge reported", !h.session->bridgeReachable());
+    h.bridge->reachable = true;
+    h.session->tick();
+    expect("Reachable bridge reported", h.session->bridgeReachable());
+    h.bridge->reachable = false;
+    h.session->refreshAreas();
+    expect("Bridge reported unreachable again", !h.session->bridgeReachable());
+  }
+
+  // Searching while the bridge was offline: the area is selected at once, not at the next check
+  {
+    Harness h;
+    int hooked = 0;
+    h.session->setCheckHook([&hooked](){hooked++;});
+    h.bridge->reachable = false;
+    h.session->start("pc");
+    expect("Search tells the bridge is unreachable", !h.session->search());
+    expect("Nothing selected by a search while offline", !h.session->currentAreaId().has_value());
+    h.bridge->reachable = true;
+    expect("Search tells the bridge answered", h.session->search());
+    expect("Area selected by the search", h.session->currentAreaId() == "pc");
+    expect("Lamps loaded by the search", h.selected == std::vector<std::string>{"pc"});
+    expect("Check hook run by the search", hooked == 2);
+  }
+
+  // Searching with the lamps of the area unchanged: the stream goes on undisturbed
+  {
+    Harness h({{"pc", {.name = "PC", .devices = {{.id = "light-1", .name = "Play"}}}}});
+    h.session->start("pc");
+    expect("Search with unchanged lamps", h.session->search());
+    expect("Lamps not loaded again", h.selected.size() == 1);
+    expect("Stream not restarted", h.streamersCreated.size() == 1);
+  }
+
+  // Searching after lamps were added to the area in the Hue app: its lamps are loaded again
+  {
+    Harness h({{"pc", {.name = "PC", .devices = {{.id = "light-1", .name = "Play"}}}}});
+    h.session->start("pc");
+    h.bridge->configuredAreas["pc"].devices.push_back({.id = "light-2", .name = "Strip"});
+    expect("Search with an added lamp", h.session->search());
+    expect("Lamps loaded again", h.selected == std::vector<std::string>{"pc", "pc"});
+    expect("Still the same area", h.session->currentAreaId() == "pc");
+    expect("Listed with the added lamp", h.session->areas().at("pc").devices.size() == 2);
+  }
+
+  // Searching while the bridge is unreachable keeps the area and its lamps
+  {
+    Harness h;
+    h.session->start("pc");
+    h.bridge->reachable = false;
+    expect("Search on an unreachable bridge", !h.session->search());
+    expect("Area kept by a failed search", h.session->currentAreaId() == "pc");
+    expect("Lamps not loaded by a failed search", h.selected.size() == 1);
+  }
+
+  // The current area deleted in the Hue app: a search replaces it at once
+  {
+    Harness h;
+    h.session->start("garage");
+    h.bridge->configuredAreas.erase("garage");
+    expect("Search after the area was deleted", h.session->search());
+    expect("Deleted area replaced by the search", h.session->currentAreaId() == "pc");
+  }
+
   if(failures > 0){
     Core::Logger::error(failures, " check(s) failed");
     return 1;
