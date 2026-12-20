@@ -169,7 +169,31 @@ namespace Halomux::Core
     Hue::Api::EntertainmentConfigurations refreshAreas();
 
 
+    /**
+     * @brief Looks for the area and its lamps now, instead of at the next check
+     *
+     * Selects an area if none is, such as when the bridge was offline, and replaces one deleted in
+     * the Hue app. Loads the lamps of the selected area again if they changed in the Hue app:
+     * then the lamp settings are the saved ones again. Unchanged, the stream goes on undisturbed.
+     *
+     * @return true The bridge answered
+     * @return false It's unreachable: nothing changed
+     */
+    bool search();
+
+
+    /**
+     * @brief Tells whether the bridge answered the last time it was asked for its areas
+     *
+     * @return true It did
+     * @return false It didn't, or wasn't asked yet
+     */
+    bool bridgeReachable() const;
+
+
   private:
+    // Replaces the selected area, deleted in the Hue app, by another one
+    void _replaceLostArea();
     // With m_operationMutex held
     bool _loadAreas();
     // Removes the streamer, for the caller to end it outside the lock
@@ -201,6 +225,8 @@ namespace Halomux::Core
     std::atomic<bool> m_lightsOn{true};
     bool m_unreachableReported{false};
     bool m_noAreaReported{false};
+    // Whether the bridge answered the last time it was asked for its areas
+    std::atomic<bool> m_bridgeReachable{false};
 
     // The state the light manager reads, quick to lock
     mutable std::mutex m_stateMutex;

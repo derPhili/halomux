@@ -1,5 +1,8 @@
 #include <Halomux/Core/AreaSession.hpp>
 
+#include <algorithm>
+#include <vector>
+
 #include <Halomux/Core/Logger.hpp>
 #include <Halomux/Version.hpp>
 
@@ -150,15 +153,7 @@ namespace Halomux::Core
       // The area may have been deleted in the Hue app, which the bridge answers with an error:
       // then another one is used. Unreachable, the bridge is asked again on the next check.
       if(_loadAreas() && !areas().contains(*current)){
-        Logger::warn("The entertainment area no longer exists: using another one");
-        _takeStreamer().reset();
-        {
-          std::lock_guard stateLock(m_stateMutex);
-          m_currentAreaId.reset();
-        }
-        // Its lamps go with it, even if no other area is left to replace them
-        m_onLost();
-        _ensureSelection(false);
+        _replaceLostArea();
       }
       return;
     }
@@ -256,6 +251,71 @@ namespace Halomux::Core
   }
 
 
+  bool AreaSession::search()
+  {
+    std::lock_guard lock(m_operationMutex);
+
+    if(m_checkHook){
+      m_checkHook();
+    }
+
+    const std::optional<std::string> current = currentAreaId();
+    if(!current.has_value()){
+      _ensureSelection();
+      return m_bridgeReachable;
+    }
+
+    // The lamps of the area as known so far, to tell whether they changed in the Hue app
+    const auto devicesOf = [this](const std::string& areaId){
+      std::vector<std::string> ids;
+      std::lock_guard stateLock(m_stateMutex);
+      const auto areaIt = m_areas.find(areaId);
+      if(areaIt != m_areas.end()){
+        for(const auto& device : areaIt->second.devices){
+          ids.push_back(device.id);
+        }
+      }
+      std::sort(ids.begin(), ids.end());
+      return ids;
+    };
+
+    const auto knownDevices = devicesOf(*current);
+    if(!_loadAreas()){
+      return false;
+    }
+
+    if(!areas().contains(*current)){
+      _replaceLostArea();
+    }
+    else if(devicesOf(*current) != knownDevices){
+      Logger::log("The lamps of the entertainment area changed: loading them again");
+      _select(*current);
+    }
+
+    return true;
+  }
+
+
+  bool AreaSession::bridgeReachable() const
+  {
+    return m_bridgeReachable;
+  }
+
+
+  void AreaSession::_replaceLostArea()
+  {
+    Logger::warn("The entertainment area no longer exists: using another one");
+    _takeStreamer().reset();
+    {
+      std::lock_guard stateLock(m_stateMutex);
+      m_currentAreaId.reset();
+    }
+    // Its lamps go with it, even if no other area is left to replace them
+    m_onLost();
+    _ensureSelection(false);
+  }
+
+
   std::unique_ptr<Stream::IStreamer> AreaSession::_takeStreamer()
   {
     std::lock_guard lock(m_streamerMutex);
@@ -266,6 +326,7 @@ namespace Halomux::Core
   bool AreaSession::_loadAreas()
   {
     auto areas = m_bridge->areas();
+    m_bridgeReachable = areas.has_value();
     if(!areas.has_value()){
       if(!m_unreachableReported){
         Logger::warn("The bridge is unreachable: trying again in the background");
