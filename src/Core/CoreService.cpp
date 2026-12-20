@@ -300,6 +300,18 @@ namespace Halomux::Core
   }
 
 
+  bool CoreService::searchLamps()
+  {
+    return m_runtime.m_areaSession ? m_runtime.m_areaSession->search() : false;
+  }
+
+
+  bool CoreService::bridgeReachable() const
+  {
+    return m_runtime.m_areaSession ? m_runtime.m_areaSession->bridgeReachable() : false;
+  }
+
+
   std::optional<std::string> CoreService::currentEntertainmentConfigurationId() const
   {
     return m_runtime.m_areaSession ? m_runtime.m_areaSession->currentAreaId() : std::nullopt;

@@ -114,12 +114,31 @@ namespace Halomux::Network::Http::Server
 
       Json jsonResponse = {
         {"entertainmentConfigurations", entertainmentConfigurations},
-        {"currentEntertainmentConfigurationId", currentEntertainmentConfigurationId.has_value() ? Json(*currentEntertainmentConfigurationId) : Json(nullptr)}
+        {"currentEntertainmentConfigurationId", currentEntertainmentConfigurationId.has_value() ? Json(*currentEntertainmentConfigurationId) : Json(nullptr)},
+        {"bridgeReachable", m_coreService->bridgeReachable()}
       };
 
       std::string response = jsonResponse.dump();
       res.contentType = "application/json";
       res.body = response;
+    });
+
+
+    m_httpServer.addRoute(HttpMethod::Post, "/api/searchLamps", [this](const Request& /*req*/, Response& res){
+      // Asks the bridge now, instead of waiting for the next check: the areas, and the lamps of
+      // the current one if they changed in the Hue app
+      const bool bridgeReachable = m_coreService->searchLamps();
+      const auto currentEntertainmentConfigurationId = m_coreService->currentEntertainmentConfigurationId();
+
+      Json jsonResponse = {
+        {"bridgeReachable", bridgeReachable},
+        {"entertainmentConfigurations", m_coreService->entertainmentConfigurations()},
+        {"currentEntertainmentConfigurationId", currentEntertainmentConfigurationId.has_value() ? Json(*currentEntertainmentConfigurationId) : Json(nullptr)},
+        {"channels", webChannels(m_coreService->channels())}
+      };
+
+      res.contentType = "application/json";
+      res.body = jsonResponse.dump();
     });
 
 

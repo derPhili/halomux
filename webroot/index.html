@@ -129,10 +129,13 @@
         </section>
 
         <section class="card">
-          <div class="cardHeader">
+          <div class="cardHeader" id="lampsHeader">
             <h2 title="Lamps of the entertainment area">Lamps</h2>
             <span class="hint">Drag between lists or use the arrows</span>
+            <button type="button" id="searchLampsButton" title="Asks the bridge again for its entertainment areas and their lamps, such as lamps added in the Hue app">Search</button>
           </div>
+
+          <p id="lampsStatus" class="lampsStatus" style="display: none;"></p>
 
           <div class="lampLists">
             <div class="lampList">
